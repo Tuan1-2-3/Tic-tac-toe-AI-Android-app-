@@ -1,0 +1,60 @@
+{
+  "projectId": "gen-lang-client-0944267758",
+  "databaseId": "ai-studio-android-tictacto-1419c7f9-0c80-4ee9-afa2-358371160bb0",
+  "entities": {
+    "publicProfile": {
+      "path": "/users/{userId}/public/profile",
+      "description": "Non-PII public profile visible to signed-in opponents for display names and Online W/D/L counts.",
+      "fields": {
+        "displayName": "string (1..60)",
+        "photoUrl": "string? (<=512)",
+        "onlineWins": "int (0..100000)",
+        "onlineDraws": "int (0..100000)",
+        "onlineLosses": "int (0..100000)",
+        "createdAt": "timestamp (serverTimestamp)",
+        "updatedAt": "timestamp (serverTimestamp)"
+      }
+    },
+    "match": {
+      "path": "/users/{userId}/matches/{matchId}",
+      "description": "Owner-only synced match history across VS_AI, TWO_PLAYER, and ONLINE modes.",
+      "fields": {
+        "categoryName": "enum (VS_AI | TWO_PLAYER | ONLINE)",
+        "difficultyName": "enum (EASY | MEDIUM | OPTIMAL)",
+        "humanSymbol": "enum (X | O)",
+        "firstPlayer": "enum (X | O)",
+        "outcomeName": "enum (WIN_X | WIN_O | DRAW)",
+        "moveCount": "int (1..9)",
+        "durationSeconds": "int (0..86400)",
+        "boardSnapshot": "string (9 chars matching ^[XO.]{9}$)",
+        "winningLine": "string? (<=32, e.g. '0,4,8')",
+        "playedAtMillis": "int (>0)",
+        "roomCode": "string? (<=6)",
+        "opponentName": "string? (<=60)",
+        "createdAt": "timestamp (serverTimestamp)",
+        "updatedAt": "timestamp (serverTimestamp)"
+      }
+    },
+    "room": {
+      "path": "/rooms/{roomId}",
+      "description": "Real-time 2-player Online match room keyed by a 6-character uppercase alphanumeric code.",
+      "fields": {
+        "hostUid": "string (1..128)",
+        "hostName": "string (1..60)",
+        "guestUid": "string? (<=128)",
+        "guestName": "string? (<=60)",
+        "publicRoom": "bool",
+        "status": "enum (waiting | playing | finished | abandoned)",
+        "board": "string (9 chars matching ^[XO.]{9}$)",
+        "currentTurn": "enum (X | O)",
+        "outcome": "enum (PLAYING | WIN_X | WIN_O | DRAW)",
+        "winnerUid": "string? (<=128)",
+        "winningLine": "string? (<=32)",
+        "moveCount": "int (0..9)",
+        "memberUids": "list<string> (1..2, includes hostUid)",
+        "createdAt": "timestamp (serverTimestamp)",
+        "updatedAt": "timestamp (serverTimestamp)"
+      }
+    }
+  }
+}

@@ -1,0 +1,276 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[A-Za-z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasOnly([
+          'displayName',
+          'photoUrl',
+          'onlineWins',
+          'onlineDraws',
+          'onlineLosses',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'displayName',
+          'onlineWins',
+          'onlineDraws',
+          'onlineLosses',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 60
+        && isOptionalString(data, 'photoUrl', 512)
+        && data.onlineWins is int && data.onlineWins >= 0 && data.onlineWins <= 100000
+        && data.onlineDraws is int && data.onlineDraws >= 0 && data.onlineDraws <= 100000
+        && data.onlineLosses is int && data.onlineLosses >= 0 && data.onlineLosses <= 100000
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMatch(data) {
+      return data.keys().hasOnly([
+          'categoryName',
+          'difficultyName',
+          'humanSymbol',
+          'firstPlayer',
+          'outcomeName',
+          'moveCount',
+          'durationSeconds',
+          'boardSnapshot',
+          'winningLine',
+          'playedAtMillis',
+          'roomCode',
+          'opponentName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'categoryName',
+          'difficultyName',
+          'humanSymbol',
+          'firstPlayer',
+          'outcomeName',
+          'moveCount',
+          'durationSeconds',
+          'boardSnapshot',
+          'playedAtMillis',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.categoryName in ['VS_AI', 'TWO_PLAYER', 'ONLINE']
+        && data.difficultyName in ['EASY', 'MEDIUM', 'OPTIMAL']
+        && data.humanSymbol in ['X', 'O']
+        && data.firstPlayer in ['X', 'O']
+        && data.outcomeName in ['WIN_X', 'WIN_O', 'DRAW']
+        && data.moveCount is int && data.moveCount >= 1 && data.moveCount <= 9
+        && data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400
+        && data.boardSnapshot is string && data.boardSnapshot.size() == 9 && data.boardSnapshot.matches('^[XO.]{9}$')
+        && isOptionalString(data, 'winningLine', 32)
+        && data.playedAtMillis is int && data.playedAtMillis > 0
+        && isOptionalString(data, 'roomCode', 6)
+        && isOptionalString(data, 'opponentName', 60)
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasOnly([
+          'hostUid',
+          'hostName',
+          'guestUid',
+          'guestName',
+          'publicRoom',
+          'status',
+          'board',
+          'currentTurn',
+          'outcome',
+          'winnerUid',
+          'winningLine',
+          'moveCount',
+          'memberUids',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'hostUid',
+          'hostName',
+          'publicRoom',
+          'status',
+          'board',
+          'currentTurn',
+          'outcome',
+          'moveCount',
+          'memberUids',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128
+        && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 60
+        && isOptionalString(data, 'guestUid', 128)
+        && isOptionalString(data, 'guestName', 60)
+        && data.publicRoom is bool
+        && data.status in ['waiting', 'playing', 'finished', 'abandoned']
+        && data.board is string && data.board.size() == 9 && data.board.matches('^[XO.]{9}$')
+        && data.currentTurn in ['X', 'O']
+        && data.outcome in ['PLAYING', 'WIN_X', 'WIN_O', 'DRAW']
+        && isOptionalString(data, 'winnerUid', 128)
+        && isOptionalString(data, 'winningLine', 32)
+        && data.moveCount is int && data.moveCount >= 0 && data.moveCount <= 9
+        && data.memberUids is list
+        && data.memberUids.size() >= 1
+        && data.memberUids.size() <= 2
+        && data.hostUid in data.memberUids
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isJoinRoomAction() {
+      return existing().status == 'waiting'
+        && existing().hostUid != request.auth.uid
+        && !('guestUid' in existing())
+        && incoming().status == 'playing'
+        && ('guestUid' in incoming())
+        && incoming().guestUid == request.auth.uid
+        && ('guestName' in incoming())
+        && incoming().guestName.size() >= 1
+        && incoming().hostUid == existing().hostUid
+        && incoming().hostName == existing().hostName
+        && incoming().publicRoom == existing().publicRoom
+        && incoming().board == existing().board
+        && incoming().currentTurn == existing().currentTurn
+        && incoming().moveCount == existing().moveCount
+        && incoming().outcome == existing().outcome
+        && incoming().memberUids.size() == 2
+        && existing().hostUid in incoming().memberUids
+        && request.auth.uid in incoming().memberUids
+        && incoming().createdAt == existing().createdAt;
+    }
+
+    function isRoomMoveAction() {
+      return existing().status == 'playing'
+        && ('guestUid' in existing())
+        && request.auth.uid in existing().memberUids
+        && (
+          (existing().currentTurn == 'X' && request.auth.uid == existing().hostUid)
+          || (existing().currentTurn == 'O' && request.auth.uid == existing().guestUid)
+        )
+        && incoming().hostUid == existing().hostUid
+        && incoming().hostName == existing().hostName
+        && incoming().guestUid == existing().guestUid
+        && incoming().guestName == existing().guestName
+        && incoming().memberUids == existing().memberUids
+        && incoming().publicRoom == existing().publicRoom
+        && incoming().moveCount == existing().moveCount + 1
+        && incoming().status in ['playing', 'finished']
+        && incoming().createdAt == existing().createdAt
+        && (incoming().status == 'finished' || incoming().currentTurn != existing().currentTurn)
+        && (incoming().status == 'playing' ? incoming().outcome == 'PLAYING' : incoming().outcome in ['WIN_X', 'WIN_O', 'DRAW'])
+        && (!('winnerUid' in incoming()) || incoming().winnerUid in existing().memberUids);
+    }
+
+    function isAbandonRoomAction() {
+      return existing().status in ['waiting', 'playing']
+        && request.auth.uid in existing().memberUids
+        && incoming().status == 'abandoned'
+        && incoming().hostUid == existing().hostUid
+        && incoming().hostName == existing().hostName
+        && incoming().memberUids == existing().memberUids
+        && incoming().publicRoom == existing().publicRoom
+        && incoming().board == existing().board
+        && incoming().moveCount == existing().moveCount
+        && incoming().createdAt == existing().createdAt
+        && (!('winnerUid' in incoming()) || incoming().winnerUid in existing().memberUids);
+    }
+
+    match /users/{userId}/public/profile {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidPublicProfile(incoming());
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    match /users/{userId}/matches/{matchId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(matchId);
+      allow list: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(matchId) && isValidMatch(incoming());
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(matchId)
+        && isValidMatch(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(matchId);
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isSignedIn()
+        && isValidRoomCode(roomId)
+        && (resource == null || request.auth.uid in resource.data.memberUids || resource.data.status == 'waiting');
+      allow list: if isSignedIn()
+        && (
+          request.auth.uid in resource.data.memberUids
+          || (resource.data.status == 'waiting' && resource.data.publicRoom == true)
+        );
+      allow create: if isSignedIn()
+        && isValidRoomCode(roomId)
+        && isValidRoom(incoming())
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'waiting'
+        && incoming().moveCount == 0
+        && incoming().board == '.........'
+        && incoming().currentTurn == 'X'
+        && incoming().outcome == 'PLAYING'
+        && incoming().memberUids.size() == 1
+        && !('guestUid' in incoming());
+      allow update: if isSignedIn()
+        && isValidRoomCode(roomId)
+        && isValidRoom(incoming())
+        && !(existing().status in ['finished', 'abandoned'])
+        && (isJoinRoomAction() || isRoomMoveAction() || isAbandonRoomAction());
+      allow delete: if isSignedIn()
+        && isValidRoomCode(roomId)
+        && existing().hostUid == request.auth.uid
+        && existing().status == 'waiting';
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

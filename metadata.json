@@ -1,0 +1,6 @@
+{
+  "name": "Tic-Tac-Toe AI",
+  "description": "Bilingual (VI/EN) Material 3 Tic-Tac-Toe game featuring an unbeatable Minimax Alpha-Beta AI, real-time move evaluation hints, 2-player mode, audio/haptics, scoreboard, and local match history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
